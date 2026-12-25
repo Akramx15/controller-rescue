@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private final Runnable cooldownTick = this::refresh;
     private TextView status;
     private TextView testBadge;
+    private Button quickDisable;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener =
             (prefs, key) -> runOnUiThread(this::refresh);
 
@@ -68,6 +69,16 @@ public class MainActivity extends Activity {
         actions.addView(check, new LinearLayout.LayoutParams(0, dp(52), 1));
         actions.addView(settings, new LinearLayout.LayoutParams(0, dp(52), 1));
         add(page, actions, 18);
+
+        quickDisable = button("Disable volume access", false);
+        quickDisable.setOnClickListener(view -> {
+            quickDisable.setEnabled(false);
+            AccessibilitySetup.disable(this, () -> {
+                quickDisable.setEnabled(true);
+                refresh();
+            });
+        });
+        add(page, quickDisable, 12);
         refresh();
     }
 
@@ -93,12 +104,19 @@ public class MainActivity extends Activity {
         bindPowerToggle(power);
         panel.addView(power);
         panel.addView(text("For Power: enable Controller Rescue in LSPosed, select System Framework, then reboot.", 14, Color.LTGRAY));
+        panel.addView(text("Quest 3 warning: Volume shortcuts use Android Accessibility, which can enlarge or offset Horizon OS panels. Prefer Double Power (LSPosed).", 13, Color.LTGRAY));
         Button accessibility = button("Enable volume shortcuts", false);
-        accessibility.setOnClickListener(view -> {
-            accessibility.setEnabled(false);
-            AccessibilitySetup.enable(this, () -> accessibility.setEnabled(true));
-        });
+        accessibility.setOnClickListener(view -> confirmEnableAccessibility(accessibility));
         panel.addView(accessibility);
+        Button disableAccessibility = button("Disable volume shortcuts", false);
+        disableAccessibility.setOnClickListener(view -> {
+            disableAccessibility.setEnabled(false);
+            AccessibilitySetup.disable(this, () -> {
+                disableAccessibility.setEnabled(true);
+                refresh();
+            });
+        });
+        panel.addView(disableAccessibility);
         Switch test = new Switch(this);
         test.setText("Test shortcuts · no repair");
         test.setChecked(prefs().getBoolean("test", false));
@@ -110,6 +128,25 @@ public class MainActivity extends Activity {
         panel.addView(text("Root required. Tracking pauses briefly during recovery.", 14, Color.LTGRAY));
         new AlertDialog.Builder(this).setTitle("Settings").setView(panel)
                 .setPositiveButton("Done", null).show();
+    }
+
+    private void confirmEnableAccessibility(Button trigger) {
+        new AlertDialog.Builder(this)
+                .setTitle("Horizon OS accessibility warning")
+                .setMessage("Volume shortcuts turn on Android Accessibility (accessibility_enabled=1) with key-event filtering.\n\n"
+                        + "On Quest 3 Horizon OS build 52433670036000520, enabling Accessibility Services has been reported to enlarge or offset OS panels and block pointer input. Double Power (LSPosed) avoids Accessibility.\n\n"
+                        + "Setup keeps existing services, refuses to turn on dormant services or magnification flags, and rolls back if binding fails. If panels still break, recover over ADB:\n"
+                        + "adb shell settings put secure accessibility_enabled 0\n"
+                        + "adb shell settings delete secure enabled_accessibility_services")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Enable anyway", (dialog, which) -> {
+                    trigger.setEnabled(false);
+                    AccessibilitySetup.enable(this, () -> {
+                        trigger.setEnabled(true);
+                        refresh();
+                    });
+                })
+                .show();
     }
 
     private void bindPowerToggle(Switch toggle) {
@@ -166,6 +203,8 @@ public class MainActivity extends Activity {
         if (status != null) status.setText(deadline > 0 ? UiStatus.remaining(deadline, now) : UiStatus.friendly(raw));
         if (visible && deadline > now) refreshHandler.postDelayed(cooldownTick, 1000);
         if (testBadge != null) testBadge.setVisibility(prefs().getBoolean("test", false) ?
+                android.view.View.VISIBLE : android.view.View.GONE);
+        if (quickDisable != null) quickDisable.setVisibility(AccessibilitySetup.isActive(this) ?
                 android.view.View.VISIBLE : android.view.View.GONE);
     }
 

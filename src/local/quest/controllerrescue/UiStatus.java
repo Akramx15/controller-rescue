@@ -20,7 +20,24 @@ final class UiStatus {
         long deadline = cooldownDeadline(raw, 0);
         if (deadline > 0) return remaining(deadline, System.currentTimeMillis());
         if (raw.equals("Enabling volume access")) return "Enabling volume shortcuts…";
+        if (raw.equals("Disabling volume access")) return "Disabling volume shortcuts…";
         if (raw.equals("Volume access enabled; test delivery")) return "Volume access enabled. Try Test shortcuts.";
+        if (raw.equals("Volume access disabled; previous accessibility state restored"))
+            return "Volume shortcuts disabled. Previous accessibility settings restored.";
+        if (raw.equals("Volume access already disabled")) return "Volume shortcuts are already disabled.";
+        if (raw.startsWith("Volume access blocked:")) {
+            if (raw.contains("Dormant accessibility services"))
+                return "Other accessibility services are saved while accessibility is off. Use Double Power instead.";
+            if (raw.contains("Conflicting accessibility setting"))
+                return "A magnification or touch-exploration setting is active. Volume shortcuts blocked for safety.";
+            return "Volume shortcuts blocked for safety. Use Double Power instead.";
+        }
+        if (raw.startsWith("Volume access rolled back:"))
+            return "Volume shortcuts did not start and were rolled back.";
+        if (raw.startsWith("Volume access rollback incomplete:"))
+            return "Could not confirm rollback. Tap Disable volume access or check README recovery commands.";
+        if (raw.startsWith("Volume access disable incomplete:"))
+            return "Could not disable volume shortcuts. Check README ADB recovery commands.";
         if (raw.equals("Volume access saved; framework pending")) return "Access saved. Waiting for Android; try again shortly.";
         if (raw.startsWith("Volume access setup incomplete")) return "Could not confirm shortcut access. Try again.";
         if (raw.equals("Power shortcut enabled")) return "Power shortcut enabled.";

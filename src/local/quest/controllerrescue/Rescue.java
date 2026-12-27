@@ -44,7 +44,11 @@ final class Rescue {
                 if(!dir.mkdirs())throw new IOException("Cannot create private diagnostic directory");
                 save(dir,"run.txt","start="+new Date()+"\nsource="+source+"\n");
                 Result uid=run(dir,"01-root","id -u");
-                if(uid.exit!=0||!uid.text.trim().equals("0"))throw new IOException("Root unavailable or not granted. The same HAL repair requires root. Manual computer fallback: adb reboot (not run by this app).");
+                if(uid.exit!=0||!uid.text.trim().equals("0")){
+                    recordRootState(c,false);
+                    throw new IOException("Root unavailable or not granted. The same HAL repair requires root. Manual computer fallback: adb reboot (not run by this app).");
+                }
+                recordRootState(c,true);
                 Result build=run(dir,"01-build","getprop ro.build.version.incremental");
                 if(build.exit!=0||!build.text.trim().equals("52433670036000520"))throw new IOException("Repair stopped: this review build supports only tested headset build 52433670036000520.");
                 Result power=run(dir,"01-power","dumpsys vrpowermanager");
@@ -70,6 +74,7 @@ final class Rescue {
             }
             catch(Exception e){
                 outcome=e.getMessage()==null?e.toString():e.getMessage();
+                if(outcome.contains("Root unavailable")||outcome.contains("Cannot run program"))recordRootState(c,false);
             }
             finally{
                 if(dir!=null)try{
@@ -120,7 +125,11 @@ final class Rescue {
                 File dir=new File(c.getFilesDir(),"status-check");
                 dir.mkdirs();
                 Result uid=run(dir,"root","id -u");
-                if(uid.exit!=0||!uid.text.trim().equals("0"))throw new IOException("Root unavailable: cannot read controller diagnostics. No repair attempted.");
+                if(uid.exit!=0||!uid.text.trim().equals("0")){
+                    recordRootState(c,false);
+                    throw new IOException("Root unavailable: cannot read controller diagnostics. No repair attempted.");
+                }
+                recordRootState(c,true);
                 Result state=run(dir,"service","getprop init.svc.vendor.oculus.sensors-hal-1-0"),dump=run(dir,"controllers","dumpsys OVRRemoteService"),power=run(dir,"power","dumpsys vrpowermanager");
                 int count=0;
                 for(String line:dump.text.split("\\n"))if(line.contains("Paired device:")&&line.contains("ExternalStatus: CONNECTED_ACTIVE"))count++;
@@ -129,7 +138,9 @@ final class Rescue {
                 outcome="Read-only status: service="+(state.exit==0?state.text.trim():"unavailable")+"; active controllers="+(dump.exit==0&&dump.text.contains("ControllerGlue")?String.valueOf(count):"unknown")+"; headset="+powerState+". No restart requested.";
             }
             catch(Exception e){
-                outcome="Status check unavailable: "+e.getMessage()+". No restart requested.";
+                String msg=e.getMessage()==null?e.toString():e.getMessage();
+                if(msg.contains("Root unavailable")||msg.contains("Cannot run program"))recordRootState(c,false);
+                outcome="Status check unavailable: "+msg+". No restart requested.";
             }
             finally{
                 synchronized(Rescue.class){
@@ -207,6 +218,9 @@ final class Rescue {
         File[] children=f.listFiles();
         if(children!=null)for(File child:children)remove(child);
         f.delete();
+    }
+    static void recordRootState(Context context,boolean granted){
+        context.getApplicationContext().getSharedPreferences("prefs",0).edit().putString("rootState",granted?"granted":"denied").apply();
     }
     static void message(Context c,String text){
         c.getSharedPreferences("prefs",0).edit().putString("status",text).apply();

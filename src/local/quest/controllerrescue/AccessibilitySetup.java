@@ -42,6 +42,7 @@ final class AccessibilitySetup {
                 dir = new File(app.getFilesDir(), "accessibility-setup");
                 dir.mkdirs();
                 user = verifyRootAndUser(dir);
+                Rescue.recordRootState(app, true);
                 String prefix = "settings --user " + user;
                 original = read(dir, "before", prefix + " get secure " + AccessibilityPolicy.KEY_SERVICES);
                 enabledBefore = AccessibilityPolicy.validateEnabledFlag(
@@ -109,7 +110,9 @@ final class AccessibilitySetup {
                     }
                 } else {
                     if (createdSnapshot) clearSnapshot(app);
-                    Rescue.message(app, detail.contains("Root unavailable") || detail.contains("Cannot run program")
+                    boolean rootMissing = detail.contains("Root unavailable") || detail.contains("Cannot run program");
+                    if (rootMissing) Rescue.recordRootState(app, false);
+                    Rescue.message(app, rootMissing
                             ? "Root unavailable" : "Volume access setup incomplete: " + detail);
                 }
             } finally {
@@ -129,6 +132,7 @@ final class AccessibilitySetup {
                 File dir = new File(app.getFilesDir(), "accessibility-disable");
                 dir.mkdirs();
                 String user = verifyRootAndUser(dir);
+                Rescue.recordRootState(app, true);
                 String prefix = "settings --user " + user;
                 String current = read(dir, "before", prefix + " get secure " + AccessibilityPolicy.KEY_SERVICES);
                 String currentEnabled = AccessibilityPolicy.validateEnabledFlag(
@@ -189,7 +193,9 @@ final class AccessibilitySetup {
                 Rescue.message(app, "Volume access disabled; previous accessibility state restored");
             } catch (Exception exception) {
                 String detail = exception.getMessage() == null ? exception.toString() : exception.getMessage();
-                Rescue.message(app, detail.contains("Root unavailable") || detail.contains("Cannot run program")
+                boolean rootMissing = detail.contains("Root unavailable") || detail.contains("Cannot run program");
+                if (rootMissing) Rescue.recordRootState(app, false);
+                Rescue.message(app, rootMissing
                         ? "Root unavailable" : "Volume access disable incomplete: " + detail);
             } finally {
                 synchronized (AccessibilitySetup.class) { inFlight = false; }

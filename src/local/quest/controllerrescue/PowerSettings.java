@@ -19,7 +19,11 @@ final class PowerSettings {
                 File dir = new File(app.getFilesDir(), "power-settings");
                 dir.mkdirs();
                 Rescue.Result uid = Rescue.run(dir, "root", "id -u");
-                if (uid.exit != 0 || !uid.text.trim().equals("0")) throw new Exception("Root unavailable");
+                if (uid.exit != 0 || !uid.text.trim().equals("0")) {
+                    Rescue.recordRootState(app, false);
+                    throw new Exception("Root unavailable");
+                }
+                Rescue.recordRootState(app, true);
                 String value = enabled ? "1" : "0";
                 Rescue.Result write = Rescue.run(dir, "write", enabled
                         ? "settings put global controller_rescue_double_power 1"
@@ -31,7 +35,11 @@ final class PowerSettings {
                 app.getSharedPreferences("prefs", 0).edit().putBoolean("powerShortcut", enabled).commit();
                 Rescue.message(app, enabled ? "Power shortcut enabled" : "Power shortcut disabled");
             } catch (Exception exception) {
-                Rescue.message(app, exception.getMessage() == null ? "Root unavailable" : exception.getMessage());
+                String msg = exception.getMessage() == null ? "Root unavailable" : exception.getMessage();
+                if (msg.contains("Root unavailable") || msg.contains("Cannot run program")) {
+                    Rescue.recordRootState(app, false);
+                }
+                Rescue.message(app, msg);
             } finally {
                 synchronized (PowerSettings.class) { inFlight = false; }
                 new android.os.Handler(app.getMainLooper()).post(complete);

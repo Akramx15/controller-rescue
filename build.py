@@ -50,12 +50,14 @@ run(["javac", "--release", "8", "-d", BUILD / "tests",
      ROOT / "src/local/quest/controllerrescue/RunPolicy.java",
      ROOT / "src/local/quest/controllerrescue/AccessibilityPolicy.java",
      ROOT / "src/local/quest/controllerrescue/UiStatus.java",
+     ROOT / "src/local/quest/controllerrescue/UiState.java",
      ROOT / "src/local/quest/controllerpowerhook/PowerPolicy.java",
      ROOT / "src/local/quest/controllerpowerhook/PowerSequence.java",
      *sorted((ROOT / "tests").glob("*.java"))])
 for test in ["local.quest.controllerrescue.RunPolicyTest",
              "local.quest.controllerrescue.AccessibilityPolicyTest",
              "local.quest.controllerrescue.UiStatusTest",
+             "local.quest.controllerrescue.UiStateTest",
              "PowerPolicyTest", "PowerSequenceTest"]:
     run(["java", "-cp", BUILD / "tests", test])
 

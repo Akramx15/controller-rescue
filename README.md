@@ -17,15 +17,23 @@ One small app for rooted Quest 3. One button to recover the connection.
 
 Install **Controller Rescue** and grant it root access.
 
-### Recommended shortcut: Double Power (LSPosed)
+Starting with **v0.4.0**, the main screen shows everything up front:
 
-For Power, enable **Controller Rescue** in LSPosed/Vector for **System Framework / Android System**, reboot the headset normally, then turn on **Double Power** in the app. Two quick presses keep the screen awake and request recovery. LSPosed is only needed for this shortcut, and it never enables Android Accessibility.
+- **Permissions & Status card:** Live read-only status for **Root access (Required)**, **LSPosed / Vector (Optional)**, **Android Accessibility (Optional)**, and **Headset build compatibility**.
+- **Shortcut mode cards:** Choose **Double Power · LSPosed / Vector (Recommended)** or **Volume Keys · Accessibility (Caution · Quest 3)** right from the main screen — no buried Settings dialog.
+- **Built-in ADB recovery help:** Tap **ADB recovery help** on the main card anytime to view Quest 3 accessibility recovery commands.
+
+Manual recovery (**Bring controllers back**) needs **Root only** — both shortcut modes are optional.
+
+### Recommended shortcut: Double Power (LSPosed / Vector)
+
+For Power, enable **Controller Rescue** in LSPosed/Vector for **System Framework / Android System**, reboot the headset normally, then turn on **Double Power** on the main screen. Two quick presses keep the screen awake and request recovery. LSPosed is only needed for this shortcut, and it never enables Android Accessibility.
 
 **Everything is in one APK.** If you used v0.2.x, turn off Double Power, disable and uninstall **Controller Rescue · Power**, then activate the updated app in LSPosed and reboot normally before turning Power back on. Your main app settings stay with you. [Power setup details](docs/power.md).
 
 ### Optional: Volume shortcuts (Android Accessibility)
 
-Open **Settings → Enable volume shortcuts**, read the warning dialog, then choose your buttons. Turn them off anytime with **Disable volume shortcuts** in Settings (or **Disable volume access** on the main screen while active).
+In the **Volume Keys · Accessibility** card, tap **Enable volume access**, read the warning dialog, then toggle **Double Volume Up** and/or **Double Volume Down**. Turn them off anytime with **Disable volume access** on the card (or **Disable volume access now** on the top card while active).
 
 > **Quest 3 Horizon OS warning ([issue #1](https://github.com/Akramx15/controller-rescue/issues/1)):** Volume shortcuts rely on `AccessibilityService` with `flagRequestFilterKeyEvents`, which requires `accessibility_enabled=1` and attaches Android's `AccessibilityInputFilter`. On Quest 3 build `52433670036000520`, active Accessibility Services have been reported to enlarge or offset Horizon OS panels and block pointer input. Starting with v0.3.1, setup drops the unused `typeWindowStateChanged` event subscription, blocks enabling when dormant services or magnification/touch-exploration flags are already set, snapshots previous settings, automatically rolls back if binding fails, and provides a one-tap disable button that removes only Controller Rescue while keeping other services intact. If you do not want Android Accessibility active at all, use **Double Power (LSPosed)** instead. (A `/dev/input` root reader is intentionally not shipped yet because Quest 3 input-node behavior has not been verified on hardware.)
 

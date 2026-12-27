@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
         titleRow.addView(versionPill, wrapParams());
         add(page, titleRow, 0);
 
-        TextView subtitle = text("Reconnect dropped Quest controllers without re-pairing", 14, TEXT_SECONDARY, Gravity.START);
+        TextView subtitle = text("Reconnect dropped controllers without re-pairing", 14, TEXT_SECONDARY, Gravity.START);
         add(page, subtitle, 4);
 
         LinearLayout metaRow = new LinearLayout(this);
@@ -163,24 +163,11 @@ public class MainActivity extends Activity {
         statusView.setBackground(roundRect(ELEVATED, 14, CARD_BORDER));
         add(card, statusView, 14);
 
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.CENTER);
-
-        Button check = button("Check connection & root", false);
+        Button check = button("Check status", false);
         check.setOnClickListener(view -> Rescue.checkStatus(this));
-        LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        checkParams.rightMargin = dp(6);
-        actions.addView(check, checkParams);
+        add(card, check, 12);
 
-        Button adbHelp = button("ADB recovery help", false);
-        adbHelp.setOnClickListener(view -> showAdbHelp());
-        LinearLayout.LayoutParams helpParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        helpParams.leftMargin = dp(6);
-        actions.addView(adbHelp, helpParams);
-        add(card, actions, 12);
-
-        quickDisableBtn = dangerButton("Disable volume access now");
+        quickDisableBtn = dangerButton("Disable volume access");
         quickDisableBtn.setOnClickListener(view -> {
             quickDisableBtn.setEnabled(false);
             AccessibilitySetup.disable(this, () -> {
@@ -200,21 +187,16 @@ public class MainActivity extends Activity {
         heading.setTypeface(null, Typeface.BOLD);
         add(card, heading, 0);
 
-        TextView note = text(
-                "Root is required. Shortcuts are optional — pick LSPosed or Accessibility below.",
-                13, TEXT_SECONDARY, Gravity.START);
-        add(card, note, 4);
-
-        rootBadgeView = pill("Tap Check", UiState.Tone.NEUTRAL);
+        rootBadgeView = pill("Check", UiState.Tone.NEUTRAL);
         powerBadgeView = pill("Off", UiState.Tone.NEUTRAL);
-        accessibilityBadgeView = pill("Off (Safe)", UiState.Tone.OK);
+        accessibilityBadgeView = pill("Off", UiState.Tone.NEUTRAL);
         buildBadgeView = pill("Checking", UiState.Tone.NEUTRAL);
 
-        add(card, statusRow("Root (Required)", "Restarts the controller sensor service", rootBadgeView), 14);
+        add(card, statusRow("Root", "Required to restart sensors", rootBadgeView), 12);
         add(card, divider(), 10);
-        add(card, statusRow("LSPosed / Vector", "Double-press Power without Accessibility", powerBadgeView), 10);
+        add(card, statusRow("LSPosed / Vector", "Optional · Double Power", powerBadgeView), 10);
         add(card, divider(), 10);
-        add(card, statusRow("Accessibility", "Double-press Volume keys", accessibilityBadgeView), 10);
+        add(card, statusRow("Accessibility", "Optional · Volume keys", accessibilityBadgeView), 10);
         add(card, divider(), 10);
         String modelLabel = (Build.MODEL == null || Build.MODEL.trim().isEmpty()) ? "Unknown device" : Build.MODEL.trim();
         String buildSub = modelLabel + " · Android " + Build.VERSION.RELEASE;
@@ -229,22 +211,22 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = text("Double Power (LSPosed)", 17, TEXT_PRIMARY, Gravity.START);
+        TextView heading = text("Double Power", 17, TEXT_PRIMARY, Gravity.START);
         heading.setTypeface(null, Typeface.BOLD);
         top.addView(heading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView rec = pill("Recommended", UiState.Tone.OK);
+        TextView rec = pill("LSPosed", UiState.Tone.OK);
         LinearLayout.LayoutParams recParams = wrapParams();
         recParams.leftMargin = dp(8);
         top.addView(rec, recParams);
         add(card, top, 0);
 
         TextView desc = text(
-                "Double-press Power while awake to reconnect controllers. Doesn't touch Android Accessibility.",
+                "Double-press Power while awake to reconnect. Enable in LSPosed or Vector (System Framework), reboot, then turn on.",
                 13, TEXT_SECONDARY, Gravity.START);
         add(card, desc, 6);
 
         legacyWarningView = text(
-                "Old Controller Rescue · Power app is still installed. Uninstall it and reboot first.",
+                "Uninstall the old Controller Rescue · Power app and reboot first.",
                 13, BADGE_WARN_TEXT, Gravity.START);
         legacyWarningView.setPadding(dp(12), dp(10), dp(12), dp(10));
         legacyWarningView.setBackground(roundRect(BADGE_WARN_BG, 12, Color.rgb(122, 89, 34)));
@@ -252,14 +234,7 @@ public class MainActivity extends Activity {
 
         powerSwitch = styledSwitch("Double Power");
         bindPowerToggle(powerSwitch);
-        add(card, powerSwitch, 10);
-
-        TextView steps = text(
-                "Enable this app in LSPosed/Vector (System Framework), reboot, then turn this on.",
-                12, TEXT_SECONDARY, Gravity.START);
-        steps.setPadding(dp(12), dp(10), dp(12), dp(10));
-        steps.setBackground(roundRect(ELEVATED, 12, 0));
-        add(card, steps, 8);
+        add(card, powerSwitch, 8);
 
         add(page, card, 10);
     }
@@ -270,17 +245,17 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = text("Volume Keys (Accessibility)", 17, TEXT_PRIMARY, Gravity.START);
+        TextView heading = text("Volume keys", 17, TEXT_PRIMARY, Gravity.START);
         heading.setTypeface(null, Typeface.BOLD);
         top.addView(heading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView caution = pill("Use with care", UiState.Tone.WARN);
+        TextView caution = pill("Accessibility", UiState.Tone.NEUTRAL);
         LinearLayout.LayoutParams cParams = wrapParams();
         cParams.leftMargin = dp(8);
         top.addView(caution, cParams);
         add(card, top, 0);
 
         TextView desc = text(
-                "Works without LSPosed, but uses Android Accessibility which can sometimes zoom or shift Horizon OS panels. Prefer Double Power if you have LSPosed or Vector.",
+                "Works without LSPosed. On some Quest setups, Accessibility can affect panel scaling, so Double Power is preferred if you use LSPosed.",
                 13, TEXT_SECONDARY, Gravity.START);
         add(card, desc, 6);
 
@@ -292,7 +267,7 @@ public class MainActivity extends Activity {
         bindPrefSwitch(volDownSwitch, "shortcutDown");
         add(card, volDownSwitch, 4);
 
-        volumeHintView = text("", 12, BADGE_WARN_TEXT, Gravity.START);
+        volumeHintView = text("", 12, TEXT_SECONDARY, Gravity.START);
         volumeHintView.setPadding(dp(12), dp(9), dp(12), dp(9));
         volumeHintView.setBackground(roundRect(ELEVATED, 12, 0));
         add(card, volumeHintView, 8);
@@ -300,13 +275,13 @@ public class MainActivity extends Activity {
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
 
-        enableVolumeBtn = button("Enable volume access", false);
+        enableVolumeBtn = button("Enable access", false);
         enableVolumeBtn.setOnClickListener(view -> confirmEnableAccessibility(enableVolumeBtn));
-        LinearLayout.LayoutParams enParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams enParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         enParams.rightMargin = dp(6);
         btnRow.addView(enableVolumeBtn, enParams);
 
-        disableVolumeBtn = button("Disable volume access", false);
+        disableVolumeBtn = button("Disable access", false);
         disableVolumeBtn.setOnClickListener(view -> {
             disableVolumeBtn.setEnabled(false);
             AccessibilitySetup.disable(this, () -> {
@@ -314,10 +289,14 @@ public class MainActivity extends Activity {
                 refresh();
             });
         });
-        LinearLayout.LayoutParams disParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams disParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         disParams.leftMargin = dp(6);
         btnRow.addView(disableVolumeBtn, disParams);
         add(card, btnRow, 12);
+
+        Button adbHelp = button("ADB reset commands", false);
+        adbHelp.setOnClickListener(view -> showAdbHelp());
+        add(card, adbHelp, 10);
 
         add(page, card, 12);
     }
@@ -325,7 +304,7 @@ public class MainActivity extends Activity {
     private void buildTestingCard(LinearLayout page) {
         LinearLayout card = cardContainer();
 
-        testSwitch = styledSwitch("Test shortcuts (no restart)");
+        testSwitch = styledSwitch("Test shortcuts");
         testSwitch.setOnCheckedChangeListener((view, enabled) -> {
             prefs().edit().putBoolean("test", enabled).commit();
             refresh();
@@ -333,12 +312,12 @@ public class MainActivity extends Activity {
         add(card, testSwitch, 0);
 
         TextView testDesc = text(
-                "Check if your shortcut fires without restarting anything.",
+                "Checks if your shortcut triggers without restarting sensors.",
                 13, TEXT_SECONDARY, Gravity.START);
         add(card, testDesc, 4);
 
         TextView privacy = text(
-                "Offline only. No internet permission or tracking.",
+                "Offline only. No internet permission.",
                 12, TEXT_SECONDARY, Gravity.CENTER);
         add(card, privacy, 14);
 
@@ -396,14 +375,14 @@ public class MainActivity extends Activity {
 
     private void confirmEnableAccessibility(Button trigger) {
         new AlertDialog.Builder(this)
-                .setTitle("Accessibility warning")
-                .setMessage("Volume shortcuts turn on Android Accessibility to watch volume keys.\n\n"
-                        + "On Horizon OS, enabling Accessibility can sometimes zoom or shift system panels and break pointer input. If you use LSPosed or Vector, Double Power avoids this completely.\n\n"
-                        + "Existing accessibility services are kept intact, and setup rolls back if the service fails to start. If panels ever act up, turn it off over ADB:\n"
+                .setTitle("Enable volume shortcuts?")
+                .setMessage("This turns on Android Accessibility so the app can watch volume keys.\n\n"
+                        + "On some Quest setups, Accessibility can zoom or shift Horizon OS panels. If you already use LSPosed or Vector, Double Power avoids Accessibility.\n\n"
+                        + "Existing services are kept intact, and setup rolls back if the service fails to start. If panels act up, turn it off over ADB:\n"
                         + "adb shell settings put secure accessibility_enabled 0\n"
                         + "adb shell settings delete secure enabled_accessibility_services")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Enable anyway", (dialog, which) -> {
+                .setPositiveButton("Enable", (dialog, which) -> {
                     trigger.setEnabled(false);
                     AccessibilitySetup.enable(this, () -> {
                         trigger.setEnabled(true);
@@ -502,7 +481,7 @@ public class MainActivity extends Activity {
 
         if (volumeHintView != null) {
             volumeHintView.setText(UiState.volumeHint(a11yConnected, anyVolOn));
-            volumeHintView.setTextColor(a11yConnected && anyVolOn ? BADGE_OK_TEXT : BADGE_WARN_TEXT);
+            volumeHintView.setTextColor(a11yConnected && anyVolOn ? BADGE_OK_TEXT : TEXT_SECONDARY);
         }
         if (disableVolumeBtn != null) {
             styleButton(disableVolumeBtn, a11yActive ? DANGER_BG : ELEVATED,
@@ -543,9 +522,9 @@ public class MainActivity extends Activity {
     private String appVersion() {
         try {
             String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return (name == null || name.trim().isEmpty()) ? "0.4.3" : name.trim();
+            return (name == null || name.trim().isEmpty()) ? "0.4.4" : name.trim();
         } catch (Exception ignored) {
-            return "0.4.3";
+            return "0.4.4";
         }
     }
 

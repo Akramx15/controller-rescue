@@ -16,21 +16,21 @@ public class UiStateTest {
     }
 
     public static void main(String[] args) {
-        expectBadge(UiState.rootBadge("granted"), "Verified", UiState.Tone.OK, "root granted");
-        expectBadge(UiState.rootBadge("denied"), "Not granted", UiState.Tone.WARN, "root denied");
-        expectBadge(UiState.rootBadge(""), "Tap Check", UiState.Tone.NEUTRAL, "root empty");
-        expectBadge(UiState.rootBadge(null), "Tap Check", UiState.Tone.NEUTRAL, "root null");
+        expectBadge(UiState.rootBadge("granted"), "Granted", UiState.Tone.OK, "root granted");
+        expectBadge(UiState.rootBadge("denied"), "Missing", UiState.Tone.WARN, "root denied");
+        expectBadge(UiState.rootBadge(""), "Check", UiState.Tone.NEUTRAL, "root empty");
+        expectBadge(UiState.rootBadge(null), "Check", UiState.Tone.NEUTRAL, "root null");
 
-        expectBadge(UiState.powerBadge(true, true, true), "Remove old companion", UiState.Tone.WARN, "power legacy");
-        expectBadge(UiState.powerBadge(true, true, false), "Enabled", UiState.Tone.OK, "power enabled");
+        expectBadge(UiState.powerBadge(true, true, true), "Remove old app", UiState.Tone.WARN, "power legacy");
+        expectBadge(UiState.powerBadge(true, true, false), "On", UiState.Tone.OK, "power enabled");
         expectBadge(UiState.powerBadge(true, false, false), "Out of sync", UiState.Tone.WARN, "power pref only");
         expectBadge(UiState.powerBadge(false, true, false), "Out of sync", UiState.Tone.WARN, "power flag only");
         expectBadge(UiState.powerBadge(false, false, false), "Off", UiState.Tone.NEUTRAL, "power off");
 
-        expectBadge(UiState.accessibilityBadge(true, false, false), "Active", UiState.Tone.WARN, "a11y active");
-        expectBadge(UiState.accessibilityBadge(false, true, false), "Saved / Pending", UiState.Tone.WARN, "a11y snapshot");
-        expectBadge(UiState.accessibilityBadge(false, false, true), "Saved / Pending", UiState.Tone.WARN, "a11y system");
-        expectBadge(UiState.accessibilityBadge(false, false, false), "Off (Safe)", UiState.Tone.OK, "a11y safe");
+        expectBadge(UiState.accessibilityBadge(true, false, false), "On", UiState.Tone.OK, "a11y active");
+        expectBadge(UiState.accessibilityBadge(false, true, false), "Pending", UiState.Tone.WARN, "a11y snapshot");
+        expectBadge(UiState.accessibilityBadge(false, false, true), "Pending", UiState.Tone.WARN, "a11y system");
+        expectBadge(UiState.accessibilityBadge(false, false, false), "Off", UiState.Tone.NEUTRAL, "a11y off");
 
         expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.VERIFIED, "52433670036000520"),
                 "Verified", UiState.Tone.OK, "build verified");
@@ -43,21 +43,16 @@ public class UiStateTest {
         expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.UNSUPPORTED, null),
                 "Unsupported", UiState.Tone.WARN, "build null");
 
-        expect(UiState.volumeHint(true, true).contains("while awake"), "volume hint active+on");
-        expect(UiState.volumeHint(true, false).contains("both volume toggles are off"), "volume hint active+off");
-        expect(UiState.volumeHint(false, true).contains("Turn on volume access below"), "volume hint inactive+on");
-        expect(UiState.volumeHint(false, false).contains("Turn on volume access below"), "volume hint inactive+off");
+        expect("Volume shortcuts are ready.".equals(UiState.volumeHint(true, true)), "volume hint active+on");
+        expect("Access is on, but both switches are off.".equals(UiState.volumeHint(true, false)), "volume hint active+off");
+        expect("Enable access below for these switches to work.".equals(UiState.volumeHint(false, true)), "volume hint inactive+on");
+        expect("Enable access below to use volume keys.".equals(UiState.volumeHint(false, false)), "volume hint inactive+off");
 
-        expect("Active: Double Power + Volume keys"
-                .equals(UiState.modeSummary(true, true, true)), "mode all");
-        expect("Active: Double Power (LSPosed)"
-                .equals(UiState.modeSummary(true, false, true)), "mode power only (volume disconnected)");
-        expect("Active: Double Power (LSPosed)"
-                .equals(UiState.modeSummary(true, true, false)), "mode power only (volume toggle off)");
-        expect("Active: Volume keys (Accessibility)"
-                .equals(UiState.modeSummary(false, true, true)), "mode volume only");
-        expect("Manual recovery (root)"
-                .equals(UiState.modeSummary(false, false, false)), "mode manual only");
+        expect("Double Power + Volume active".equals(UiState.modeSummary(true, true, true)), "mode all");
+        expect("Double Power active".equals(UiState.modeSummary(true, false, true)), "mode power only (volume disconnected)");
+        expect("Double Power active".equals(UiState.modeSummary(true, true, false)), "mode power only (volume toggle off)");
+        expect("Volume shortcuts active".equals(UiState.modeSummary(false, true, true)), "mode volume only");
+        expect("Manual mode".equals(UiState.modeSummary(false, false, false)), "mode manual only");
 
         System.out.println("UiState: " + checks + " checks passed");
     }

@@ -19,22 +19,22 @@ final class UiState {
     private UiState() { }
 
     static Badge rootBadge(String rootState) {
-        if ("granted".equals(rootState)) return new Badge("Verified", Tone.OK);
-        if ("denied".equals(rootState)) return new Badge("Not granted", Tone.WARN);
-        return new Badge("Tap Check", Tone.NEUTRAL);
+        if ("granted".equals(rootState)) return new Badge("Granted", Tone.OK);
+        if ("denied".equals(rootState)) return new Badge("Missing", Tone.WARN);
+        return new Badge("Check", Tone.NEUTRAL);
     }
 
     static Badge powerBadge(boolean enabledPref, boolean globalFlag, boolean legacyInstalled) {
-        if (legacyInstalled) return new Badge("Remove old companion", Tone.WARN);
-        if (enabledPref && globalFlag) return new Badge("Enabled", Tone.OK);
+        if (legacyInstalled) return new Badge("Remove old app", Tone.WARN);
+        if (enabledPref && globalFlag) return new Badge("On", Tone.OK);
         if (enabledPref || globalFlag) return new Badge("Out of sync", Tone.WARN);
         return new Badge("Off", Tone.NEUTRAL);
     }
 
     static Badge accessibilityBadge(boolean serviceConnected, boolean hasSnapshot, boolean systemEnabledWithSelf) {
-        if (serviceConnected) return new Badge("Active", Tone.WARN);
-        if (hasSnapshot || systemEnabledWithSelf) return new Badge("Saved / Pending", Tone.WARN);
-        return new Badge("Off (Safe)", Tone.OK);
+        if (serviceConnected) return new Badge("On", Tone.OK);
+        if (hasSnapshot || systemEnabledWithSelf) return new Badge("Pending", Tone.WARN);
+        return new Badge("Off", Tone.NEUTRAL);
     }
 
     static Badge buildBadge(PowerPolicy.SupportTier tier, String incremental) {
@@ -46,25 +46,25 @@ final class UiState {
     static String volumeHint(boolean serviceConnected, boolean anyVolumeToggleOn) {
         if (serviceConnected) {
             return anyVolumeToggleOn
-                    ? "Active — double-press works while awake."
-                    : "Access is on, but both volume toggles are off.";
+                    ? "Volume shortcuts are ready."
+                    : "Access is on, but both switches are off.";
         }
         return anyVolumeToggleOn
-                ? "Turn on volume access below for these keys to work."
-                : "Turn on volume access below to use volume keys.";
+                ? "Enable access below for these switches to work."
+                : "Enable access below to use volume keys.";
     }
 
     static String modeSummary(boolean powerOn, boolean volumeConnected, boolean anyVolumeToggleOn) {
         boolean volumeActive = volumeConnected && anyVolumeToggleOn;
         if (powerOn && volumeActive) {
-            return "Active: Double Power + Volume keys";
+            return "Double Power + Volume active";
         }
         if (powerOn) {
-            return "Active: Double Power (LSPosed)";
+            return "Double Power active";
         }
         if (volumeActive) {
-            return "Active: Volume keys (Accessibility)";
+            return "Volume shortcuts active";
         }
-        return "Manual recovery (root)";
+        return "Manual mode";
     }
 }

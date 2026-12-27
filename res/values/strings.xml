@@ -1,1 +1,1 @@
-<resources><string name="accessibility_description">Optional double Volume Up or Down shortcut to reconnect controllers with root. Only watches volume keys and never reads screen content. On Horizon OS, Accessibility can sometimes shift system panels — Double Power (LSPosed) avoids Accessibility.</string></resources>
+<resources><string name="accessibility_description">Optional double Volume Up or Down shortcut to reconnect controllers with root. Only watches volume keys and never reads screen content.</string></resources>

@@ -38,34 +38,33 @@ final class UiState {
     }
 
     static Badge buildBadge(PowerPolicy.SupportTier tier, String incremental) {
-        String id = incremental == null || incremental.trim().isEmpty() ? "unknown" : incremental.trim();
-        if (tier == PowerPolicy.SupportTier.VERIFIED) return new Badge("Verified · " + id, Tone.OK);
-        if (tier == PowerPolicy.SupportTier.COMPATIBLE) return new Badge("Compatible · " + id, Tone.OK);
-        return new Badge("Unsupported · " + id, Tone.WARN);
+        if (tier == PowerPolicy.SupportTier.VERIFIED) return new Badge("Verified", Tone.OK);
+        if (tier == PowerPolicy.SupportTier.COMPATIBLE) return new Badge("Compatible", Tone.OK);
+        return new Badge("Unsupported", Tone.WARN);
     }
 
     static String volumeHint(boolean serviceConnected, boolean anyVolumeToggleOn) {
         if (serviceConnected) {
             return anyVolumeToggleOn
-                    ? "Active — double-press works while headset is awake."
-                    : "Access is active, but both volume toggles are off. Disable access if unused.";
+                    ? "Active — double-press works while awake."
+                    : "Access is on, but both volume toggles are off.";
         }
         return anyVolumeToggleOn
-                ? "Toggle is on, but volume access is off. Enable volume access below to use these keys."
-                : "Enable volume access below to use these keys.";
+                ? "Turn on volume access below for these keys to work."
+                : "Turn on volume access below to use volume keys.";
     }
 
     static String modeSummary(boolean powerOn, boolean volumeConnected, boolean anyVolumeToggleOn) {
         boolean volumeActive = volumeConnected && anyVolumeToggleOn;
         if (powerOn && volumeActive) {
-            return "Manual button + Double Power (LSPosed) + Volume keys";
+            return "Active: Double Power + Volume keys";
         }
         if (powerOn) {
-            return "Manual button + Double Power (LSPosed)";
+            return "Active: Double Power (LSPosed)";
         }
         if (volumeActive) {
-            return "Manual button + Volume keys (Accessibility)";
+            return "Active: Volume keys (Accessibility)";
         }
-        return "Manual button only (root)";
+        return "Manual recovery (root)";
     }
 }

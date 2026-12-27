@@ -105,9 +105,8 @@ public class MainActivity extends Activity {
         buildHeroCard(page);
         buildPermissionsCard(page);
 
-        TextView modesHeading = text("CHOOSE YOUR SHORTCUT", 12, TEXT_SECONDARY, Gravity.START);
+        TextView modesHeading = text("Shortcuts", 14, TEXT_SECONDARY, Gravity.START);
         modesHeading.setTypeface(null, Typeface.BOLD);
-        modesHeading.setLetterSpacing(0.08f);
         modesHeading.setPadding(dp(4), 0, dp(4), 0);
         add(page, modesHeading, 20);
 
@@ -133,7 +132,7 @@ public class MainActivity extends Activity {
         titleRow.addView(versionPill, wrapParams());
         add(page, titleRow, 0);
 
-        TextView subtitle = text("Quest 3 controller sensor recovery without re-pairing", 14, TEXT_SECONDARY, Gravity.START);
+        TextView subtitle = text("Reconnect dropped Quest controllers without re-pairing", 14, TEXT_SECONDARY, Gravity.START);
         add(page, subtitle, 4);
 
         LinearLayout metaRow = new LinearLayout(this);
@@ -145,7 +144,7 @@ public class MainActivity extends Activity {
         metaRow.addView(modeSummaryView, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        testBadge = pill("Shortcut test mode · No repair", UiState.Tone.WARN);
+        testBadge = pill("Test mode", UiState.Tone.WARN);
         LinearLayout.LayoutParams testParams = wrapParams();
         testParams.leftMargin = dp(8);
         metaRow.addView(testBadge, testParams);
@@ -197,12 +196,12 @@ public class MainActivity extends Activity {
     private void buildPermissionsCard(LinearLayout page) {
         LinearLayout card = cardContainer();
 
-        TextView heading = text("Permissions & Status", 17, TEXT_PRIMARY, Gravity.START);
+        TextView heading = text("Permissions", 17, TEXT_PRIMARY, Gravity.START);
         heading.setTypeface(null, Typeface.BOLD);
         add(card, heading, 0);
 
         TextView note = text(
-                "Manual recovery needs Root only. Shortcuts are optional — pick LSPosed OR Accessibility below.",
+                "Root is required. Shortcuts are optional — pick LSPosed or Accessibility below.",
                 13, TEXT_SECONDARY, Gravity.START);
         add(card, note, 4);
 
@@ -211,18 +210,15 @@ public class MainActivity extends Activity {
         accessibilityBadgeView = pill("Off (Safe)", UiState.Tone.OK);
         buildBadgeView = pill("Checking", UiState.Tone.NEUTRAL);
 
-        add(card, statusRow("Root access (Required)", "Sensor HAL restart & live diagnostics", rootBadgeView), 14);
+        add(card, statusRow("Root (Required)", "Restarts the controller sensor service", rootBadgeView), 14);
         add(card, divider(), 10);
-        add(card, statusRow("LSPosed / Vector (Optional)", "Double Power shortcut · zero Accessibility", powerBadgeView), 10);
+        add(card, statusRow("LSPosed / Vector", "Double-press Power without Accessibility", powerBadgeView), 10);
         add(card, divider(), 10);
-        add(card, statusRow("Android Accessibility (Optional)", "Volume shortcuts · Horizon OS caution", accessibilityBadgeView), 10);
+        add(card, statusRow("Accessibility", "Double-press Volume keys", accessibilityBadgeView), 10);
         add(card, divider(), 10);
         String modelLabel = (Build.MODEL == null || Build.MODEL.trim().isEmpty()) ? "Unknown device" : Build.MODEL.trim();
-        PowerPolicy.SupportTier tier = PowerPolicy.tier(Build.VERSION.SDK_INT, Build.VERSION.INCREMENTAL,
-                Build.MODEL, Build.MANUFACTURER, Build.BRAND);
-        String buildSub = modelLabel + " · Android " + Build.VERSION.RELEASE
-                + (tier == PowerPolicy.SupportTier.COMPATIBLE ? " · runtime checks" : "");
-        add(card, statusRow("Headset build", buildSub, buildBadgeView), 10);
+        String buildSub = modelLabel + " · Android " + Build.VERSION.RELEASE;
+        add(card, statusRow("Headset", buildSub, buildBadgeView), 10);
 
         add(page, card, 16);
     }
@@ -233,22 +229,22 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = text("Double Power · LSPosed / Vector", 17, TEXT_PRIMARY, Gravity.START);
+        TextView heading = text("Double Power (LSPosed)", 17, TEXT_PRIMARY, Gravity.START);
         heading.setTypeface(null, Typeface.BOLD);
         top.addView(heading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView rec = pill("RECOMMENDED", UiState.Tone.OK);
+        TextView rec = pill("Recommended", UiState.Tone.OK);
         LinearLayout.LayoutParams recParams = wrapParams();
         recParams.leftMargin = dp(8);
         top.addView(rec, recParams);
         add(card, top, 0);
 
         TextView desc = text(
-                "Two quick Power presses while awake trigger recovery. Never enables Android Accessibility.",
+                "Double-press Power while awake to reconnect controllers. Doesn't touch Android Accessibility.",
                 13, TEXT_SECONDARY, Gravity.START);
         add(card, desc, 6);
 
         legacyWarningView = text(
-                "Old Controller Rescue · Power package detected. Uninstall it and reboot before enabling.",
+                "Old Controller Rescue · Power app is still installed. Uninstall it and reboot first.",
                 13, BADGE_WARN_TEXT, Gravity.START);
         legacyWarningView.setPadding(dp(12), dp(10), dp(12), dp(10));
         legacyWarningView.setBackground(roundRect(BADGE_WARN_BG, 12, Color.rgb(122, 89, 34)));
@@ -259,8 +255,7 @@ public class MainActivity extends Activity {
         add(card, powerSwitch, 10);
 
         TextView steps = text(
-                "Setup: 1) Enable Controller Rescue in LSPosed/Vector for System Framework (system/0)  "
-                        + "2) Full reboot (re-apply temp root if used)  3) Turn switch on & test",
+                "Enable this app in LSPosed/Vector (System Framework), reboot, then turn this on.",
                 12, TEXT_SECONDARY, Gravity.START);
         steps.setPadding(dp(12), dp(10), dp(12), dp(10));
         steps.setBackground(roundRect(ELEVATED, 12, 0));
@@ -275,19 +270,17 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = text("Volume Keys · Accessibility", 17, TEXT_PRIMARY, Gravity.START);
+        TextView heading = text("Volume Keys (Accessibility)", 17, TEXT_PRIMARY, Gravity.START);
         heading.setTypeface(null, Typeface.BOLD);
         top.addView(heading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView caution = pill("CAUTION · QUEST 3", UiState.Tone.WARN);
+        TextView caution = pill("Use with care", UiState.Tone.WARN);
         LinearLayout.LayoutParams cParams = wrapParams();
         cParams.leftMargin = dp(8);
         top.addView(caution, cParams);
         add(card, top, 0);
 
         TextView desc = text(
-                "Works without LSPosed, but turns on Android Accessibility key filtering. "
-                        + "On Quest 3 Horizon OS (such as build 52433670036000520) this can enlarge or offset panels (Issue #1). "
-                        + "Prefer Double Power if you have LSPosed/Vector.",
+                "Works without LSPosed, but uses Android Accessibility which can sometimes zoom or shift Horizon OS panels. Prefer Double Power if you have LSPosed or Vector.",
                 13, TEXT_SECONDARY, Gravity.START);
         add(card, desc, 6);
 
@@ -332,7 +325,7 @@ public class MainActivity extends Activity {
     private void buildTestingCard(LinearLayout page) {
         LinearLayout card = cardContainer();
 
-        testSwitch = styledSwitch("Test shortcuts (no repair)");
+        testSwitch = styledSwitch("Test shortcuts (no restart)");
         testSwitch.setOnCheckedChangeListener((view, enabled) -> {
             prefs().edit().putBoolean("test", enabled).commit();
             refresh();
@@ -340,12 +333,12 @@ public class MainActivity extends Activity {
         add(card, testSwitch, 0);
 
         TextView testDesc = text(
-                "Detects Double Power or Volume shortcuts safely without restarting the sensor service.",
+                "Check if your shortcut fires without restarting anything.",
                 13, TEXT_SECONDARY, Gravity.START);
         add(card, testDesc, 4);
 
         TextView privacy = text(
-                "Root required · No internet permission · No analytics · Local logs only (last 10 runs).",
+                "Offline only. No internet permission or tracking.",
                 12, TEXT_SECONDARY, Gravity.CENTER);
         add(card, privacy, 14);
 
@@ -403,10 +396,10 @@ public class MainActivity extends Activity {
 
     private void confirmEnableAccessibility(Button trigger) {
         new AlertDialog.Builder(this)
-                .setTitle("Horizon OS accessibility warning")
-                .setMessage("Volume shortcuts turn on Android Accessibility (accessibility_enabled=1) with key-event filtering.\n\n"
-                        + "On Quest 3 Horizon OS (such as build 52433670036000520), enabling Accessibility Services has been reported to enlarge or offset OS panels and block pointer input. Double Power (LSPosed) avoids Accessibility.\n\n"
-                        + "Setup keeps existing services, refuses to turn on dormant services or magnification flags, and rolls back if binding fails. If panels still break, recover over ADB:\n"
+                .setTitle("Accessibility warning")
+                .setMessage("Volume shortcuts turn on Android Accessibility to watch volume keys.\n\n"
+                        + "On Horizon OS, enabling Accessibility can sometimes zoom or shift system panels and break pointer input. If you use LSPosed or Vector, Double Power avoids this completely.\n\n"
+                        + "Existing accessibility services are kept intact, and setup rolls back if the service fails to start. If panels ever act up, turn it off over ADB:\n"
                         + "adb shell settings put secure accessibility_enabled 0\n"
                         + "adb shell settings delete secure enabled_accessibility_services")
                 .setNegativeButton("Cancel", null)
@@ -422,7 +415,7 @@ public class MainActivity extends Activity {
 
     private void showAdbHelp() {
         TextView body = text(
-                "If Horizon OS panels become enlarged or offset after enabling Accessibility:\n\n"
+                "If Horizon OS panels zoom or shift after enabling Accessibility:\n\n"
                         + "1. Disable global accessibility (stops key filter immediately):\n"
                         + "adb shell settings --user 0 put secure accessibility_enabled 0\n\n"
                         + "2. Clear saved services (only if you do not use another accessibility app):\n"
@@ -550,9 +543,9 @@ public class MainActivity extends Activity {
     private String appVersion() {
         try {
             String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return (name == null || name.trim().isEmpty()) ? "0.4.2" : name.trim();
+            return (name == null || name.trim().isEmpty()) ? "0.4.3" : name.trim();
         } catch (Exception ignored) {
-            return "0.4.2";
+            return "0.4.3";
         }
     }
 

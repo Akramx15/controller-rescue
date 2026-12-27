@@ -33,30 +33,30 @@ public class UiStateTest {
         expectBadge(UiState.accessibilityBadge(false, false, false), "Off (Safe)", UiState.Tone.OK, "a11y safe");
 
         expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.VERIFIED, "52433670036000520"),
-                "Verified · 52433670036000520", UiState.Tone.OK, "build verified");
+                "Verified", UiState.Tone.OK, "build verified");
         expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.COMPATIBLE, "99999"),
-                "Compatible · 99999", UiState.Tone.OK, "build compatible");
+                "Compatible", UiState.Tone.OK, "build compatible");
         expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.UNSUPPORTED, "12345"),
-                "Unsupported · 12345", UiState.Tone.WARN, "build unsupported");
+                "Unsupported", UiState.Tone.WARN, "build unsupported");
         expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.UNSUPPORTED, ""),
-                "Unsupported · unknown", UiState.Tone.WARN, "build empty");
+                "Unsupported", UiState.Tone.WARN, "build empty");
         expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.UNSUPPORTED, null),
-                "Unsupported · unknown", UiState.Tone.WARN, "build null");
+                "Unsupported", UiState.Tone.WARN, "build null");
 
-        expect(UiState.volumeHint(true, true).contains("Active"), "volume hint active+on");
+        expect(UiState.volumeHint(true, true).contains("while awake"), "volume hint active+on");
         expect(UiState.volumeHint(true, false).contains("both volume toggles are off"), "volume hint active+off");
-        expect(UiState.volumeHint(false, true).contains("Enable volume access below"), "volume hint inactive+on");
-        expect(UiState.volumeHint(false, false).contains("Enable volume access below"), "volume hint inactive+off");
+        expect(UiState.volumeHint(false, true).contains("Turn on volume access below"), "volume hint inactive+on");
+        expect(UiState.volumeHint(false, false).contains("Turn on volume access below"), "volume hint inactive+off");
 
-        expect("Manual button + Double Power (LSPosed) + Volume keys"
+        expect("Active: Double Power + Volume keys"
                 .equals(UiState.modeSummary(true, true, true)), "mode all");
-        expect("Manual button + Double Power (LSPosed)"
+        expect("Active: Double Power (LSPosed)"
                 .equals(UiState.modeSummary(true, false, true)), "mode power only (volume disconnected)");
-        expect("Manual button + Double Power (LSPosed)"
+        expect("Active: Double Power (LSPosed)"
                 .equals(UiState.modeSummary(true, true, false)), "mode power only (volume toggle off)");
-        expect("Manual button + Volume keys (Accessibility)"
+        expect("Active: Volume keys (Accessibility)"
                 .equals(UiState.modeSummary(false, true, true)), "mode volume only");
-        expect("Manual button only (root)"
+        expect("Manual recovery (root)"
                 .equals(UiState.modeSummary(false, false, false)), "mode manual only");
 
         System.out.println("UiState: " + checks + " checks passed");

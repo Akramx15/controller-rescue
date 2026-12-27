@@ -12,7 +12,9 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
@@ -26,6 +28,7 @@ public final class HookEntry implements IXposedHookLoadPackage {
     private static final String ACTION = "local.quest.controllerrescue.POWER_RESCUE";
     private static boolean installed;
     private static volatile boolean armed;
+    private static int consecutiveErrors;
     private static String lastState = "";
     private static Class<?> detectorClass;
     private static long settingReadAt = -1;
@@ -39,10 +42,12 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 || !("android".equals(loaded.processName) || "system_server".equals(loaded.processName))
                 || installed) return;
         installed = true;
+        PowerPolicy.SupportTier tier = PowerPolicy.tier(Build.VERSION.SDK_INT, Build.VERSION.INCREMENTAL,
+                Build.MODEL, Build.MANUFACTURER, Build.BRAND);
         XposedBridge.log(TAG + "model=" + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT
-                + " build=" + Build.VERSION.INCREMENTAL);
-        if (!PowerPolicy.supported(Build.VERSION.SDK_INT, Build.VERSION.INCREMENTAL, Build.MODEL)) {
-            state("unsupported build; hooks=0");
+                + " build=" + Build.VERSION.INCREMENTAL + " tier=" + tier);
+        if (tier == PowerPolicy.SupportTier.UNSUPPORTED) {
+            state("unsupported device/sdk; hooks=0");
             return;
         }
         XC_MethodHook.Unhook maxHook = null;
@@ -54,28 +59,53 @@ public final class HookEntry implements IXposedHookLoadPackage {
             Method max = pwm.getDeclaredMethod("getMaxMultiPressPowerCount");
             Method press = pwm.getDeclaredMethod("powerPress", long.class, int.class, boolean.class);
             Method observe = pwm.getDeclaredMethod("handleKeyGesture", KeyEvent.class, boolean.class);
-            if (max.getReturnType() != int.class || press.getReturnType() != void.class
-                    || observe.getReturnType() != void.class)
+            Method resolvedLongPress = pwm.getDeclaredMethod("getResolvedLongPressOnPowerBehavior");
+            if (max.getReturnType() != int.class
+                    || press.getReturnType() != void.class
+                    || observe.getReturnType() != void.class
+                    || resolvedLongPress.getReturnType() != int.class) {
                 throw new NoSuchMethodException("power method return types");
-            // Resolve all accessors before activating either hook.
-            for (String name : new String[]{"mContext", "mHandler", "mAllKeysAreSystemKeys",
-                    "mSystemKeyEventHandler", "mDoublePressOnPowerBehavior", "mGestureLauncherService",
-                    "mKeyCombinationManager", "mLongPressOnPowerAssistantTimeoutMs"})
-                XposedHelpers.findField(pwm, name);
-            XposedHelpers.findField(detectorClass, "sDefaultLongPressTimeout");
-            pwm.getDeclaredMethod("getResolvedLongPressOnPowerBehavior");
+            }
+            // Validate full structural contract once at boot before attaching any hook.
+            Field contextField = requireField(pwm, "mContext", Context.class, false);
+            Field handlerField = requireField(pwm, "mHandler", Handler.class, false);
+            requireField(pwm, "mAllKeysAreSystemKeys", boolean.class, true);
+            requireField(pwm, "mDoublePressOnPowerBehavior", int.class, true);
+            requireField(pwm, "mLongPressOnPowerAssistantTimeoutMs", long.class, true);
+            XposedHelpers.findField(pwm, "mSystemKeyEventHandler");
+            Field comboField = XposedHelpers.findField(pwm, "mKeyCombinationManager");
+            Field gestureField = XposedHelpers.findField(pwm, "mGestureLauncherService");
+
+            Field defaultLongPress = XposedHelpers.findField(detectorClass, "sDefaultLongPressTimeout");
+            if (!Modifier.isStatic(defaultLongPress.getModifiers()) || defaultLongPress.getType() != long.class) {
+                throw new NoSuchFieldException("sDefaultLongPressTimeout type/static");
+            }
+
+            if (contextField == null || handlerField == null) throw new NoSuchFieldException("required PWM fields");
+            verifyKeyCombinationContract(comboField.getType());
+            verifyGestureServiceContract(gestureField.getType());
+
             maxHook = XposedBridge.hookMethod(max, new XC_MethodHook() {
                 @Override protected void afterHookedMethod(MethodHookParam p) {
                     if (!armed || p.hasThrowable()) return;
-                    if (eligible(p.thisObject) != null)
-                        p.setResult(Math.max((Integer) p.getResult(), 2));
+                    try {
+                        if (eligible(p.thisObject) != null)
+                            p.setResult(Math.max((Integer) p.getResult(), 2));
+                    } catch (Throwable error) {
+                        recordHookError("maxHook", error);
+                    }
                 }
             });
             pressHook = XposedBridge.hookMethod(press, new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam p) {
-                    if (!armed || (Integer) p.args[1] != 2) return;
-                    // Only the independent completed-press observer can dispatch recovery.
-                    if (eligible(p.thisObject) != null) p.setResult(null);
+                    if (!armed) return;
+                    try {
+                        if ((Integer) p.args[1] != 2) return;
+                        // Only the independent completed-press observer can dispatch recovery.
+                        if (eligible(p.thisObject) != null) p.setResult(null);
+                    } catch (Throwable error) {
+                        recordHookError("pressHook", error);
+                    }
                 }
             });
             observeHook = XposedBridge.hookMethod(observe, new XC_MethodHook() {
@@ -113,13 +143,12 @@ public final class HookEntry implements IXposedHookLoadPackage {
                         if (handler == null || !handler.postDelayed(() -> complete(owner, token),
                                 PowerSequence.QUIET_MS)) sequence.cancel();
                     } catch (Throwable error) {
-                        sequence.cancel();
-                        state("power callback blocked: " + error.getClass().getSimpleName());
+                        recordHookError("observeHook", error);
                     }
                 }
             });
             armed = true;
-            XposedBridge.log(TAG + "installed hooks=3; default disabled; emergency handling unchanged");
+            XposedBridge.log(TAG + "installed hooks=3 tier=" + tier + "; default disabled; emergency handling unchanged");
         } catch (Throwable error) {
             armed = false;
             sequence.cancel();
@@ -128,6 +157,57 @@ public final class HookEntry implements IXposedHookLoadPackage {
             unhook(maxHook);
             state("hook installation failed: " + error.getClass().getSimpleName());
         }
+    }
+
+    private static Field requireField(Class<?> owner, String name, Class<?> expectedType, boolean exact)
+            throws NoSuchFieldException {
+        Field field = XposedHelpers.findField(owner, name);
+        boolean ok = exact ? field.getType() == expectedType : expectedType.isAssignableFrom(field.getType());
+        if (!ok) throw new NoSuchFieldException(name + " type mismatch: " + field.getType().getName());
+        return field;
+    }
+
+    private static void verifyKeyCombinationContract(Class<?> comboClass) throws NoSuchMethodException {
+        Method intercepted = findMethodInHierarchy(comboClass, "isPowerKeyIntercepted");
+        Method consumed = findMethodInHierarchy(comboClass, "isKeyConsumed", KeyEvent.class);
+        if (intercepted.getReturnType() != boolean.class || consumed.getReturnType() != boolean.class) {
+            throw new NoSuchMethodException("KeyCombinationManager return types");
+        }
+    }
+
+    private static Method findMethodInHierarchy(Class<?> type, String name, Class<?>... params)
+            throws NoSuchMethodException {
+        Class<?> current = type;
+        while (current != null) {
+            try {
+                return current.getDeclaredMethod(name, params);
+            } catch (NoSuchMethodException ignored) {
+                current = current.getSuperclass();
+            }
+        }
+        throw new NoSuchMethodException(type.getName() + "." + name);
+    }
+
+    private static void verifyGestureServiceContract(Class<?> gestureClass) throws NoSuchFieldException {
+        requireField(gestureClass, "mCameraDoubleTapPowerEnabled", boolean.class, true);
+        requireField(gestureClass, "mEmergencyGestureEnabled", boolean.class, true);
+        requireField(gestureClass, "mLastEmergencyGestureTriggered", long.class, true);
+        requireField(gestureClass, "mEmergencyGesturePowerButtonCooldownPeriodMs", int.class, true);
+    }
+
+    private static synchronized void recordHookError(String label, Throwable error) {
+        sequence.cancel();
+        consecutiveErrors++;
+        if (consecutiveErrors >= PowerPolicy.MAX_CONSECUTIVE_ERRORS) {
+            armed = false;
+            state("auto-disarmed after repeated hook errors; native power handling preserved");
+            return;
+        }
+        state(label + " blocked: " + error.getClass().getSimpleName());
+    }
+
+    private static synchronized void resetErrors() {
+        consecutiveErrors = 0;
     }
 
     private static void complete(Object pwm, long token) {
@@ -153,10 +233,10 @@ public final class HookEntry implements IXposedHookLoadPackage {
             if (!sequence.take(token, SystemClock.uptimeMillis(), context != null,
                     power != null && power.isInteractive())) return;
             context.startForegroundService(request);
+            resetErrors();
             XposedBridge.log(TAG + "quiet double-power request dispatched");
         } catch (Throwable error) {
-            sequence.cancel();
-            state("dispatch failed: " + error.getClass().getSimpleName());
+            recordHookError("dispatch", error);
         }
     }
 
@@ -177,7 +257,7 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 return null;
             }
             boolean enabled = enabled(context);
-            if (!enabled) { sequence.cancel(); state("disabled"); return null; }
+            if (!enabled) { sequence.cancel(); state("disabled"); resetErrors(); return null; }
             boolean early = XposedHelpers.getBooleanField(pwm, "mAllKeysAreSystemKeys")
                     && XposedHelpers.getObjectField(pwm, "mSystemKeyEventHandler") != null;
             int user = (Integer) XposedHelpers.callStaticMethod(ActivityManager.class, "getCurrentUser");
@@ -205,9 +285,10 @@ public final class HookEntry implements IXposedHookLoadPackage {
                     ? (live == null ? "enabled; quiet double-power ready; native detector (known-null gesture service)"
                     : "enabled; quiet double-power ready; live gesture service preserved")
                     : "blocked: " + reason);
+            resetErrors();
             return reason == null ? context : null;
         } catch (Throwable error) {
-            state("state unavailable: " + error.getClass().getSimpleName());
+            recordHookError("eligible", error);
             return null;
         }
     }

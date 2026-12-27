@@ -29,6 +29,12 @@ public class UiStatusTest {
                 .contains("ADB recovery"), "disable incomplete hint");
         expect(UiStatus.remaining(120000, 0).equals("Try again in 2:00."), "cooldown format");
         expect(UiStatus.cooldownDeadline("Cooldown until 5000", 0) == 5000L, "cooldown parse");
+        expect(UiStatus.friendly("Repair stopped: this device/OS is not a supported Quest headset.")
+                .contains("not supported"), "unsupported device friendly message");
+        expect(UiStatus.friendly("Sensor service (vendor.oculus.sensors-hal-1-0) is not running; repair stopped without restarting it.")
+                .contains("Sensor service is not running"), "missing sensor service friendly message");
+        expect(UiStatus.friendly("Controller stack (OVRRemoteService / ControllerGlue) was not detected on this build; repair stopped safely.")
+                .contains("Controller service not detected"), "missing controller stack friendly message");
         System.out.println("UiStatus: " + checks + " checks passed");
     }
 }

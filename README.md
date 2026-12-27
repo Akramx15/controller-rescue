@@ -76,7 +76,11 @@ adb reboot
 
 ## Before you tap
 
-Requires root. Currently restricted to Quest 3 on Quest OS build **52433670036000520**.
+Requires root. Starting with **v0.4.1**, **Controller Rescue** supports **Quest 2, Quest Pro, Quest 3, and Quest 3S** on **Android 12L–15 (API 32–35)** using runtime capability checks instead of locking to a single build:
+
+- **Verified:** Quest 3 on build `52433670036000520` (API 34).
+- **Compatible:** Other Quest Horizon OS builds on API 32–35 — repairs only run if the headset is awake/mounted, `vendor.oculus.sensors-hal-1-0` is running, and `OVRRemoteService` (`ControllerGlue`) is present.
+- **Safety & speed:** Preflight and status checks run in a single batched `su` call, recovery polls adaptively starting at `2.5s` (up to `12.5s`) instead of a blind `12s` sleep, and the LSPosed hook validates the full `PhoneWindowManager` / `KeyCombinationManager` / `GestureLauncherService` contract once at boot with a 3-error auto-disarm circuit breaker.
 
 Recovery briefly pauses tracking. It restarts the existing sensor service; it does not change firmware or clear pairing. This is a recovery tool, not a proven cure for the underlying fault.
 

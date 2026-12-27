@@ -25,7 +25,7 @@ Disabling or uninstalling a module does not unload hooks from a running system p
 
 ## Behavior
 
-Supported only on Quest 3, Android 14, build `52433670036000520`. Unsupported builds, conflicting camera/power actions, and unreadable system state leave normal power handling in place.
+Supported on Quest 2, Quest Pro, Quest 3, and Quest 3S across Android 12L–15 (API 32–35). Quest 3 build `52433670036000520` (API 34) is marked **Verified**; other Quest builds on API 32–35 are marked **Compatible** and only attach hooks after a full boot-time reflection contract check (`PhoneWindowManager`, `SingleKeyGestureDetector`, `KeyCombinationManager`, and `GestureLauncherService` method/field types). Incompatible OS builds fail closed with `hooks=0`. At runtime, three consecutive hook errors auto-disarm the module while preserving native power handling. Conflicting camera/power actions and unreadable system state leave normal power handling in place.
 
 Press and release twice quickly, with less than 300 ms between the two down events. Both holds must be shorter than 500 ms and Android's long-press threshold. The module waits 500 ms after the second release before requesting recovery. A third press, held/canceled key, key combination, sleep, or disabled shortcut cancels the candidate. A press that wakes the headset never starts recovery.
 

@@ -1,5 +1,7 @@
 package local.quest.controllerrescue;
 
+import local.quest.controllerpowerhook.PowerPolicy;
+
 /** Pure UI badge and hint logic kept free of Android APIs for JVM unit testing. */
 final class UiState {
     enum Tone { OK, WARN, NEUTRAL }
@@ -35,9 +37,10 @@ final class UiState {
         return new Badge("Off (Safe)", Tone.OK);
     }
 
-    static Badge buildBadge(boolean supported, String incremental) {
+    static Badge buildBadge(PowerPolicy.SupportTier tier, String incremental) {
         String id = incremental == null || incremental.trim().isEmpty() ? "unknown" : incremental.trim();
-        if (supported) return new Badge("Supported · " + id, Tone.OK);
+        if (tier == PowerPolicy.SupportTier.VERIFIED) return new Badge("Verified · " + id, Tone.OK);
+        if (tier == PowerPolicy.SupportTier.COMPATIBLE) return new Badge("Compatible · " + id, Tone.OK);
         return new Badge("Unsupported · " + id, Tone.WARN);
     }
 

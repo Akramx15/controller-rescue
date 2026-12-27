@@ -59,6 +59,9 @@ final class UiStatus {
             return "Could not verify the connection.";
         }
         if (raw.contains("awake and mounted")) return "Put on and wake the headset, then try again.";
+        if (raw.contains("not a supported Quest headset")) return "This device or OS version is not supported.";
+        if (raw.contains("is not running; repair stopped")) return "Sensor service is not running on this build. No restart requested.";
+        if (raw.contains("Controller stack (OVRRemoteService")) return "Controller service not detected on this build. No restart requested.";
         if (raw.contains("supports only")) return "This system version is not supported yet.";
         if (raw.contains("Accessibility settings")) return "Shortcut settings are unavailable here.";
         if (raw.contains("Partial recovery")) return "Could not confirm both controllers. Try a connection check.";

@@ -1,5 +1,7 @@
 package local.quest.controllerrescue;
 
+import local.quest.controllerpowerhook.PowerPolicy;
+
 public class UiStateTest {
     private static int checks;
 
@@ -30,10 +32,16 @@ public class UiStateTest {
         expectBadge(UiState.accessibilityBadge(false, false, true), "Saved / Pending", UiState.Tone.WARN, "a11y system");
         expectBadge(UiState.accessibilityBadge(false, false, false), "Off (Safe)", UiState.Tone.OK, "a11y safe");
 
-        expectBadge(UiState.buildBadge(true, "52433670036000520"), "Supported · 52433670036000520", UiState.Tone.OK, "build ok");
-        expectBadge(UiState.buildBadge(false, "12345"), "Unsupported · 12345", UiState.Tone.WARN, "build unsupported");
-        expectBadge(UiState.buildBadge(false, ""), "Unsupported · unknown", UiState.Tone.WARN, "build empty");
-        expectBadge(UiState.buildBadge(false, null), "Unsupported · unknown", UiState.Tone.WARN, "build null");
+        expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.VERIFIED, "52433670036000520"),
+                "Verified · 52433670036000520", UiState.Tone.OK, "build verified");
+        expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.COMPATIBLE, "99999"),
+                "Compatible · 99999", UiState.Tone.OK, "build compatible");
+        expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.UNSUPPORTED, "12345"),
+                "Unsupported · 12345", UiState.Tone.WARN, "build unsupported");
+        expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.UNSUPPORTED, ""),
+                "Unsupported · unknown", UiState.Tone.WARN, "build empty");
+        expectBadge(UiState.buildBadge(PowerPolicy.SupportTier.UNSUPPORTED, null),
+                "Unsupported · unknown", UiState.Tone.WARN, "build null");
 
         expect(UiState.volumeHint(true, true).contains("Active"), "volume hint active+on");
         expect(UiState.volumeHint(true, false).contains("both volume toggles are off"), "volume hint active+off");

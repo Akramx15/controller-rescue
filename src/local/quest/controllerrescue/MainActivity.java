@@ -217,7 +217,11 @@ public class MainActivity extends Activity {
         add(card, statusRow("Android Accessibility (Optional)", "Volume shortcuts · Horizon OS caution", accessibilityBadgeView), 10);
         add(card, divider(), 10);
         String modelLabel = (Build.MODEL == null || Build.MODEL.trim().isEmpty()) ? "Unknown device" : Build.MODEL.trim();
-        add(card, statusRow("Headset build", modelLabel, buildBadgeView), 10);
+        PowerPolicy.SupportTier tier = PowerPolicy.tier(Build.VERSION.SDK_INT, Build.VERSION.INCREMENTAL,
+                Build.MODEL, Build.MANUFACTURER, Build.BRAND);
+        String buildSub = modelLabel + " · Android " + Build.VERSION.RELEASE
+                + (tier == PowerPolicy.SupportTier.COMPATIBLE ? " · runtime checks" : "");
+        add(card, statusRow("Headset build", buildSub, buildBadgeView), 10);
 
         add(page, card, 16);
     }
@@ -281,7 +285,7 @@ public class MainActivity extends Activity {
 
         TextView desc = text(
                 "Works without LSPosed, but turns on Android Accessibility key filtering. "
-                        + "On Quest 3 build 52433670036000520 this can enlarge or offset Horizon OS panels (Issue #1). "
+                        + "On Quest 3 Horizon OS (such as build 52433670036000520) this can enlarge or offset panels (Issue #1). "
                         + "Prefer Double Power if you have LSPosed/Vector.",
                 13, TEXT_SECONDARY, Gravity.START);
         add(card, desc, 6);
@@ -400,7 +404,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("Horizon OS accessibility warning")
                 .setMessage("Volume shortcuts turn on Android Accessibility (accessibility_enabled=1) with key-event filtering.\n\n"
-                        + "On Quest 3 Horizon OS build 52433670036000520, enabling Accessibility Services has been reported to enlarge or offset OS panels and block pointer input. Double Power (LSPosed) avoids Accessibility.\n\n"
+                        + "On Quest 3 Horizon OS (such as build 52433670036000520), enabling Accessibility Services has been reported to enlarge or offset OS panels and block pointer input. Double Power (LSPosed) avoids Accessibility.\n\n"
                         + "Setup keeps existing services, refuses to turn on dormant services or magnification flags, and rolls back if binding fails. If panels still break, recover over ADB:\n"
                         + "adb shell settings put secure accessibility_enabled 0\n"
                         + "adb shell settings delete secure enabled_accessibility_services")
@@ -458,7 +462,8 @@ public class MainActivity extends Activity {
         boolean a11yActive = AccessibilitySetup.isActive(this);
         boolean systemEnabledWithSelf = readSystemAccessibilityHasSelf();
         String rootState = p.getString("rootState", "");
-        boolean buildSupported = PowerPolicy.supported(Build.VERSION.SDK_INT, Build.VERSION.INCREMENTAL, Build.MODEL);
+        PowerPolicy.SupportTier tier = PowerPolicy.tier(Build.VERSION.SDK_INT, Build.VERSION.INCREMENTAL,
+                Build.MODEL, Build.MANUFACTURER, Build.BRAND);
 
         if (modeSummaryView != null) {
             modeSummaryView.setText(UiState.modeSummary(powerPref && powerGlobal && !legacyInstalled,
@@ -468,7 +473,7 @@ public class MainActivity extends Activity {
         applyBadge(rootBadgeView, UiState.rootBadge(rootState));
         applyBadge(powerBadgeView, UiState.powerBadge(powerPref, powerGlobal, legacyInstalled));
         applyBadge(accessibilityBadgeView, UiState.accessibilityBadge(a11yConnected, hasSnapshot, systemEnabledWithSelf));
-        applyBadge(buildBadgeView, UiState.buildBadge(buildSupported, Build.VERSION.INCREMENTAL));
+        applyBadge(buildBadgeView, UiState.buildBadge(tier, Build.VERSION.INCREMENTAL));
 
         if (legacyWarningView != null) legacyWarningView.setVisibility(legacyInstalled ? View.VISIBLE : View.GONE);
         if (quickDisableBtn != null) quickDisableBtn.setVisibility(a11yActive ? View.VISIBLE : View.GONE);
@@ -526,9 +531,9 @@ public class MainActivity extends Activity {
     private String appVersion() {
         try {
             String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return (name == null || name.trim().isEmpty()) ? "0.4.0" : name.trim();
+            return (name == null || name.trim().isEmpty()) ? "0.4.1" : name.trim();
         } catch (Exception ignored) {
-            return "0.4.0";
+            return "0.4.1";
         }
     }
 

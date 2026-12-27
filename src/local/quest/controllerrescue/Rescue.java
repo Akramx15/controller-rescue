@@ -1,18 +1,25 @@
 package local.quest.controllerrescue;
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.widget.Toast;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
+import local.quest.controllerpowerhook.PowerPolicy;
 final class Rescue {
     static final String NONCE=java.util.UUID.randomUUID().toString();
     static boolean checking=false;
     static boolean busy=false;
     static final long COOLDOWN=120000;
     static final int CAP=1048576;
+    static final long INITIAL_POLL_DELAY_MS=2500;
+    static final long POLL_INTERVAL_MS=1500;
+    static final long POLL_BUDGET_MS=12500;
+    static final int MAX_POLL_ATTEMPTS=6;
     static synchronized boolean start(Context context,String source,Runnable completion){
         Context c=context.getApplicationContext();
         long now=System.currentTimeMillis(),last=c.getSharedPreferences("prefs",0).getLong("last",0);
@@ -42,35 +49,39 @@ final class Rescue {
                 }
                 dir=new File(root,String.valueOf(now));
                 if(!dir.mkdirs())throw new IOException("Cannot create private diagnostic directory");
-                save(dir,"run.txt","start="+new Date()+"\nsource="+source+"\n");
-                Result uid=run(dir,"01-root","id -u");
-                if(uid.exit!=0||!uid.text.trim().equals("0")){
+                PowerPolicy.SupportTier tier=PowerPolicy.tier(Build.VERSION.SDK_INT,Build.VERSION.INCREMENTAL,Build.MODEL,Build.MANUFACTURER,Build.BRAND);
+                boolean deviceSupported=tier!=PowerPolicy.SupportTier.UNSUPPORTED;
+                save(dir,"run.txt","start="+new Date()+"\nsource="+source+"\nmodel="+Build.MODEL+"\nsdk="+Build.VERSION.SDK_INT+"\nbuild="+Build.VERSION.INCREMENTAL+"\ntier="+tier+"\n");
+                if(!deviceSupported)throw new IOException("Repair stopped: this device/OS is not a supported Quest headset.");
+                Result probe=run(dir,"01-preflight",RescueProbe.PROBE_CMD);
+                if(probe.exit!=0){
                     recordRootState(c,false);
                     throw new IOException("Root unavailable or not granted. The same HAL repair requires root. Manual computer fallback: adb reboot (not run by this app).");
                 }
-                recordRootState(c,true);
-                Result build=run(dir,"01-build","getprop ro.build.version.incremental");
-                if(build.exit!=0||!build.text.trim().equals("52433670036000520"))throw new IOException("Repair stopped: this review build supports only tested headset build 52433670036000520.");
-                Result power=run(dir,"01-power","dumpsys vrpowermanager");
-                boolean mounted=false;
-                for(String line:power.text.split("\\n"))if(line.trim().equals("State: HEADSET_MOUNTED"))mounted=true;
-                if(power.exit!=0||!mounted)throw new IOException("Repair stopped: headset must be awake and mounted; sleep or unknown state is not treated as a fault.");
-                Result before=run(dir,"02-service","getprop init.svc.vendor.oculus.sensors-hal-1-0");
-                if(before.exit!=0||!before.text.trim().equals("running"))throw new IOException("Sensor service is not running; repair stopped without restarting it.");
-                Result dump=run(dir,"03-before","dumpsys OVRRemoteService");
-                if(dump.exit!=0||!dump.text.contains("ControllerGlue"))throw new IOException("Could not save controller state; repair stopped.");
+                RescueProbe.Snapshot snap=RescueProbe.parseProbe(probe.text);
+                recordRootState(c,snap.isRoot);
+                String blocked=RescueProbe.preflightBlockReason(deviceSupported,snap);
+                if(blocked!=null)throw new IOException(blocked);
                 phase(c,"restart request about to execute");
                 message(c,"Restarting sensor service. Tracking may briefly stop.");
-                Result restart=run(dir,"04-restart","setprop ctl.restart vendor.oculus.sensors-hal-1-0");
+                Result restart=run(dir,"02-restart","setprop ctl.restart "+RescueProbe.SENSOR_SERVICE);
                 if(restart.exit!=0)throw new IOException("Restart request failed; inspect private logs.");
+                long restartDone=SystemClock.elapsedRealtime();
                 phase(c,"restart command returned; waiting for tracking recovery");
-                Thread.sleep(12000);
+                Thread.sleep(INITIAL_POLL_DELAY_MS);
                 phase(c,"verifying controller connections");
-                Result state=run(dir,"05-service-after","getprop init.svc.vendor.oculus.sensors-hal-1-0");
-                Result after=run(dir,"06-after","dumpsys OVRRemoteService");
-                int connected=0;
-                for(String line:after.text.split("\\n"))if(line.contains("Paired device:")&&line.contains("ExternalStatus: CONNECTED_ACTIVE"))connected++;
-                outcome=state.exit==0&&state.text.trim().equals("running")&&after.exit==0&&connected==2?"Sensor service running; both controllers report connected. This is a snapshot, not a lasting-fix guarantee.":"Partial recovery: could not confirm the running sensor service and two active controllers. Press normal controller buttons and check again; do not repeatedly restart.";
+                boolean recovered=false;
+                for(int attempt=1;attempt<=MAX_POLL_ATTEMPTS;attempt++){
+                    Result check=run(dir,"03-verify-"+attempt,RescueProbe.VERIFY_CMD);
+                    RescueProbe.Snapshot after=RescueProbe.parseVerify(check.text);
+                    if(check.exit==0&&RescueProbe.isRecovered(after)){
+                        recovered=true;
+                        break;
+                    }
+                    if(attempt==MAX_POLL_ATTEMPTS||SystemClock.elapsedRealtime()-restartDone+POLL_INTERVAL_MS>POLL_BUDGET_MS)break;
+                    Thread.sleep(POLL_INTERVAL_MS);
+                }
+                outcome=recovered?"Sensor service running; both controllers report connected. This is a snapshot, not a lasting-fix guarantee.":"Partial recovery: could not confirm the running sensor service and two active controllers. Press normal controller buttons and check again; do not repeatedly restart.";
             }
             catch(Exception e){
                 outcome=e.getMessage()==null?e.toString():e.getMessage();
@@ -124,18 +135,17 @@ final class Rescue {
             try{
                 File dir=new File(c.getFilesDir(),"status-check");
                 dir.mkdirs();
-                Result uid=run(dir,"root","id -u");
-                if(uid.exit!=0||!uid.text.trim().equals("0")){
+                Result probe=run(dir,"status-probe",RescueProbe.PROBE_CMD);
+                if(probe.exit!=0){
                     recordRootState(c,false);
                     throw new IOException("Root unavailable: cannot read controller diagnostics. No repair attempted.");
                 }
-                recordRootState(c,true);
-                Result state=run(dir,"service","getprop init.svc.vendor.oculus.sensors-hal-1-0"),dump=run(dir,"controllers","dumpsys OVRRemoteService"),power=run(dir,"power","dumpsys vrpowermanager");
-                int count=0;
-                for(String line:dump.text.split("\\n"))if(line.contains("Paired device:")&&line.contains("ExternalStatus: CONNECTED_ACTIVE"))count++;
-                String powerState="unknown";
-                for(String line:power.text.split("\\n"))if(line.startsWith("State:"))powerState=line.substring(6).trim();
-                outcome="Read-only status: service="+(state.exit==0?state.text.trim():"unavailable")+"; active controllers="+(dump.exit==0&&dump.text.contains("ControllerGlue")?String.valueOf(count):"unknown")+"; headset="+powerState+". No restart requested.";
+                RescueProbe.Snapshot snap=RescueProbe.parseProbe(probe.text);
+                recordRootState(c,snap.isRoot);
+                if(!snap.isRoot)throw new IOException("Root unavailable: cannot read controller diagnostics. No repair attempted.");
+                String svcState=snap.sensorServiceState.isEmpty()?"unavailable":snap.sensorServiceState;
+                String active=snap.hasControllerGlue?String.valueOf(snap.connectedControllers):"unknown";
+                outcome="Read-only status: service="+svcState+"; active controllers="+active+"; headset="+snap.powerState+". No restart requested.";
             }
             catch(Exception e){
                 String msg=e.getMessage()==null?e.toString():e.getMessage();

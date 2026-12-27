@@ -52,6 +52,7 @@ final class UiStatus {
         if (raw.contains("Checking")) return "Checking the connection…";
         if (raw.contains("Restarting")) return "Bringing them back… Tracking may pause briefly.";
         if (raw.contains("both controllers report connected")) return "Both connected.";
+        if (raw.contains("paired controller reports connected")) return "Controller connected.";
         if (raw.contains("Read-only status:")) {
             if (raw.contains("active controllers=2")) return "Both connected.";
             if (raw.contains("active controllers=1")) return "One connected. Waiting for the other.";
@@ -60,6 +61,7 @@ final class UiStatus {
         }
         if (raw.contains("awake and mounted")) return "Put on and wake the headset, then try again.";
         if (raw.contains("not a supported Quest headset")) return "This device or OS version is not supported.";
+        if (raw.contains("SyncBoss firmware update")) return "SyncBoss firmware update in progress. Try again after it finishes.";
         if (raw.contains("is not running; repair stopped")) return "Sensor service is not running on this build. No restart requested.";
         if (raw.contains("Controller stack (OVRRemoteService")) return "Controller service not detected on this build. No restart requested.";
         if (raw.contains("supports only")) return "This system version is not supported yet.";

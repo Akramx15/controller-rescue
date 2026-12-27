@@ -16,10 +16,10 @@ final class Rescue {
     static boolean busy=false;
     static final long COOLDOWN=120000;
     static final int CAP=1048576;
-    static final long INITIAL_POLL_DELAY_MS=2500;
-    static final long POLL_INTERVAL_MS=1500;
-    static final long POLL_BUDGET_MS=12500;
-    static final int MAX_POLL_ATTEMPTS=6;
+    static final long INITIAL_POLL_DELAY_MS=3500;
+    static final long POLL_INTERVAL_MS=2500;
+    static final long POLL_BUDGET_MS=12000;
+    static final int MAX_POLL_ATTEMPTS=4;
     static synchronized boolean start(Context context,String source,Runnable completion){
         Context c=context.getApplicationContext();
         long now=System.currentTimeMillis(),last=c.getSharedPreferences("prefs",0).getLong("last",0);
@@ -32,7 +32,7 @@ final class Rescue {
             return false;
         }
         busy=true;
-        c.getSharedPreferences("prefs",0).edit().putLong("last",now).putString("activeNonce",NONCE).putString("phase","preflight checks").putLong("phaseTime",now).putLong("runTime",now).commit();
+        c.getSharedPreferences("prefs",0).edit().putString("activeNonce",NONCE).putString("phase","preflight checks").putLong("phaseTime",now).putLong("runTime",now).commit();
         message(c,"Checking root and sensor service…");
         new Thread(()->{
             File dir=null;
@@ -54,14 +54,15 @@ final class Rescue {
                 save(dir,"run.txt","start="+new Date()+"\nsource="+source+"\nmodel="+Build.MODEL+"\nsdk="+Build.VERSION.SDK_INT+"\nbuild="+Build.VERSION.INCREMENTAL+"\ntier="+tier+"\n");
                 if(!deviceSupported)throw new IOException("Repair stopped: this device/OS is not a supported Quest headset.");
                 Result probe=run(dir,"01-preflight",RescueProbe.PROBE_CMD);
-                if(probe.exit!=0){
-                    recordRootState(c,false);
-                    throw new IOException("Root unavailable or not granted. The same HAL repair requires root. Manual computer fallback: adb reboot (not run by this app).");
-                }
                 RescueProbe.Snapshot snap=RescueProbe.parseProbe(probe.text);
                 recordRootState(c,snap.isRoot);
+                if(probe.exit!=0&&!snap.isRoot){
+                    throw new IOException("Root unavailable or not granted. The same HAL repair requires root. Manual computer fallback: adb reboot (not run by this app).");
+                }
                 String blocked=RescueProbe.preflightBlockReason(deviceSupported,snap);
                 if(blocked!=null)throw new IOException(blocked);
+                int target=RescueProbe.recoveryTarget(snap);
+                c.getSharedPreferences("prefs",0).edit().putLong("last",System.currentTimeMillis()).commit();
                 phase(c,"restart request about to execute");
                 message(c,"Restarting sensor service. Tracking may briefly stop.");
                 Result restart=run(dir,"02-restart","setprop ctl.restart "+RescueProbe.SENSOR_SERVICE);
@@ -74,14 +75,18 @@ final class Rescue {
                 for(int attempt=1;attempt<=MAX_POLL_ATTEMPTS;attempt++){
                     Result check=run(dir,"03-verify-"+attempt,RescueProbe.VERIFY_CMD);
                     RescueProbe.Snapshot after=RescueProbe.parseVerify(check.text);
-                    if(check.exit==0&&RescueProbe.isRecovered(after)){
+                    if(RescueProbe.isRecovered(after,target)){
                         recovered=true;
                         break;
                     }
                     if(attempt==MAX_POLL_ATTEMPTS||SystemClock.elapsedRealtime()-restartDone+POLL_INTERVAL_MS>POLL_BUDGET_MS)break;
                     Thread.sleep(POLL_INTERVAL_MS);
                 }
-                outcome=recovered?"Sensor service running; both controllers report connected. This is a snapshot, not a lasting-fix guarantee.":"Partial recovery: could not confirm the running sensor service and two active controllers. Press normal controller buttons and check again; do not repeatedly restart.";
+                if(recovered){
+                    outcome=target==1?"Sensor service running; paired controller reports connected. This is a snapshot, not a lasting-fix guarantee.":"Sensor service running; both controllers report connected. This is a snapshot, not a lasting-fix guarantee.";
+                }else{
+                    outcome="Partial recovery: could not confirm the running sensor service and two active controllers. Press normal controller buttons and check again; do not repeatedly restart.";
+                }
             }
             catch(Exception e){
                 outcome=e.getMessage()==null?e.toString():e.getMessage();
@@ -136,10 +141,6 @@ final class Rescue {
                 File dir=new File(c.getFilesDir(),"status-check");
                 dir.mkdirs();
                 Result probe=run(dir,"status-probe",RescueProbe.PROBE_CMD);
-                if(probe.exit!=0){
-                    recordRootState(c,false);
-                    throw new IOException("Root unavailable: cannot read controller diagnostics. No repair attempted.");
-                }
                 RescueProbe.Snapshot snap=RescueProbe.parseProbe(probe.text);
                 recordRootState(c,snap.isRoot);
                 if(!snap.isRoot)throw new IOException("Root unavailable: cannot read controller diagnostics. No repair attempted.");

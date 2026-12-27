@@ -35,6 +35,10 @@ public class UiStatusTest {
                 .contains("Sensor service is not running"), "missing sensor service friendly message");
         expect(UiStatus.friendly("Controller stack (OVRRemoteService / ControllerGlue) was not detected on this build; repair stopped safely.")
                 .contains("Controller service not detected"), "missing controller stack friendly message");
+        expect(UiStatus.friendly("Repair stopped: SyncBoss firmware update is in progress (fw-init-syncboss.lck); do not interrupt.")
+                .contains("SyncBoss firmware update"), "fw update lock friendly message");
+        expect(UiStatus.friendly("Sensor service running; paired controller reports connected. This is a snapshot.")
+                .equals("Controller connected."), "single paired controller connected message");
         System.out.println("UiStatus: " + checks + " checks passed");
     }
 }

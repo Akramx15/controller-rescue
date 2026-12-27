@@ -46,12 +46,13 @@ public class MainActivity extends Activity {
     private static final int DANGER_TEXT = Color.rgb(255, 180, 180);    // #FFB4B4
 
     private final android.os.Handler refreshHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable cooldownTick = this::refresh;
+    private final Runnable cooldownTick = this::tickCooldown;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener =
             (prefs, key) -> runOnUiThread(this::refresh);
 
     private boolean visible;
     private boolean powerBusy;
+    private boolean legacyInstalled;
 
     private TextView modeSummaryView;
     private TextView testBadge;
@@ -259,7 +260,7 @@ public class MainActivity extends Activity {
 
         TextView steps = text(
                 "Setup: 1) Enable Controller Rescue in LSPosed/Vector for System Framework (system/0)  "
-                        + "2) Full reboot  3) Turn switch on & test",
+                        + "2) Full reboot (re-apply temp root if used)  3) Turn switch on & test",
                 12, TEXT_SECONDARY, Gravity.START);
         steps.setPadding(dp(12), dp(10), dp(12), dp(10));
         steps.setBackground(roundRect(ELEVATED, 12, 0));
@@ -420,9 +421,8 @@ public class MainActivity extends Activity {
     }
 
     private void showAdbHelp() {
-        new AlertDialog.Builder(this)
-                .setTitle("Quest 3 ADB recovery help")
-                .setMessage("If Horizon OS panels become enlarged or offset after enabling Accessibility:\n\n"
+        TextView body = text(
+                "If Horizon OS panels become enlarged or offset after enabling Accessibility:\n\n"
                         + "1. Disable global accessibility (stops key filter immediately):\n"
                         + "adb shell settings --user 0 put secure accessibility_enabled 0\n\n"
                         + "2. Clear saved services (only if you do not use another accessibility app):\n"
@@ -432,9 +432,28 @@ public class MainActivity extends Activity {
                         + "adb shell settings --user 0 put secure touch_exploration_enabled 0\n"
                         + "adb shell settings put system font_scale 1.0\n"
                         + "adb reboot\n\n"
-                        + "Replace 0 with the output of: adb shell am get-current-user")
+                        + "Replace 0 with the output of: adb shell am get-current-user",
+                13, TEXT_PRIMARY, Gravity.START);
+        body.setTextIsSelectable(true);
+        body.setPadding(dp(24), dp(12), dp(24), dp(8));
+        new AlertDialog.Builder(this)
+                .setTitle("Quest 3 ADB recovery help")
+                .setView(body)
                 .setPositiveButton("Done", null)
                 .show();
+    }
+
+    private void tickCooldown() {
+        SharedPreferences p = prefs();
+        String raw = p.getString("status", "");
+        long deadline = UiStatus.cooldownDeadline(raw, p.getLong("last", 0));
+        long now = System.currentTimeMillis();
+        if (deadline > now) {
+            if (statusView != null) statusView.setText(UiStatus.remaining(deadline, now));
+            if (visible) refreshHandler.postDelayed(cooldownTick, 1000);
+        } else {
+            refresh();
+        }
     }
 
     private void refresh() {
@@ -453,7 +472,7 @@ public class MainActivity extends Activity {
 
         boolean powerPref = p.getBoolean("powerShortcut", false);
         boolean powerGlobal = readPowerGlobalFlag();
-        boolean legacyInstalled = isLegacyCompanionInstalled();
+        boolean legacy = legacyInstalled;
         boolean volUpOn = p.getBoolean("shortcut", false);
         boolean volDownOn = p.getBoolean("shortcutDown", false);
         boolean anyVolOn = volUpOn || volDownOn;
@@ -466,16 +485,16 @@ public class MainActivity extends Activity {
                 Build.MODEL, Build.MANUFACTURER, Build.BRAND);
 
         if (modeSummaryView != null) {
-            modeSummaryView.setText(UiState.modeSummary(powerPref && powerGlobal && !legacyInstalled,
+            modeSummaryView.setText(UiState.modeSummary(powerPref && powerGlobal && !legacy,
                     a11yConnected, anyVolOn));
         }
 
         applyBadge(rootBadgeView, UiState.rootBadge(rootState));
-        applyBadge(powerBadgeView, UiState.powerBadge(powerPref, powerGlobal, legacyInstalled));
+        applyBadge(powerBadgeView, UiState.powerBadge(powerPref, powerGlobal, legacy));
         applyBadge(accessibilityBadgeView, UiState.accessibilityBadge(a11yConnected, hasSnapshot, systemEnabledWithSelf));
         applyBadge(buildBadgeView, UiState.buildBadge(tier, Build.VERSION.INCREMENTAL));
 
-        if (legacyWarningView != null) legacyWarningView.setVisibility(legacyInstalled ? View.VISIBLE : View.GONE);
+        if (legacyWarningView != null) legacyWarningView.setVisibility(legacy ? View.VISIBLE : View.GONE);
         if (quickDisableBtn != null) quickDisableBtn.setVisibility(a11yActive ? View.VISIBLE : View.GONE);
 
         if (!powerBusy) {
@@ -531,9 +550,9 @@ public class MainActivity extends Activity {
     private String appVersion() {
         try {
             String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return (name == null || name.trim().isEmpty()) ? "0.4.1" : name.trim();
+            return (name == null || name.trim().isEmpty()) ? "0.4.2" : name.trim();
         } catch (Exception ignored) {
-            return "0.4.1";
+            return "0.4.2";
         }
     }
 
@@ -655,6 +674,7 @@ public class MainActivity extends Activity {
     @Override public void onStart() {
         super.onStart();
         visible = true;
+        legacyInstalled = isLegacyCompanionInstalled();
         prefs().registerOnSharedPreferenceChangeListener(listener);
         refresh();
     }
